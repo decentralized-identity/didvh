@@ -31,7 +31,11 @@ The resulting threats, and their mitigations, are:
   before; and a client can ask the [[ref: Resolver]] to compare the copy with
   those held by [[ref: watchers]] (see [Comparing Copies of a DID
   Log](#comparing-copies-of-a-did-log) and [Log Freshness and
-  Duplicity](#log-freshness-and-duplicity)).
+  Duplicity](#log-freshness-and-duplicity)). For a DID with a `heartbeat`, a
+  copy is treated as deactivated once the current time passes the [[ref: heartbeat
+  deadline]] of its last entry, which limits how long an old copy can be
+  passed off as current, to at most one heartbeat period (see
+  [Heartbeat](#heartbeat)).
 - **Duplicity (split view).** A [[ref: DID Controller]], or an attacker with
   its update keys, creates two different extensions of one log and gives them
   to different parties. This specification requires
@@ -259,6 +263,22 @@ Residual risks include:
     regular key rotations.
 - Weaknesses in underlying cryptographic algorithms after deployment.
 - Misconfiguration of cache control or TTL values.
+- Limits of the heartbeat.
+  - The heartbeat is checked against the `versionTime` that the
+    [[ref: DID Controller]] puts in each entry, not against when the entry
+    was distributed. Because a [[ref: Resolver]] rejects only `versionTime`
+    values in the future, a holder of authorized keys can sign entries in
+    advance with later `versionTime` values and distribute them later, so
+    that the DID appears to be maintained. Committing to next keys limits
+    this to the keys committed in each entry, but does not prevent it.
+  - A heartbeat that is too short for the [[ref: DID Controller]]'s
+    distribution process, including collecting [[ref: witness]] proofs, can
+    deactivate a DID by accident. The deactivation is permanent.
+  - Resolvers that ignore the [[ref: heartbeat deadline]] when caching can return a
+    DID that has since been deactivated.
+  - Parties that hold only an old copy of the [[ref: DID Log]], such as
+    peers that exchange logs directly, will see the DID as deactivated once
+    the heartbeat deadline of that copy passes, until they get a newer copy.
 - Implementation errors in [[ref: Resolvers]] or [[ref: DID Controllers]].
 - Resolvers operating in contexts where they may encounter large numbers of
   previously-unseen DIDs — such as open verification services — face elevated

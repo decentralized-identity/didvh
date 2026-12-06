@@ -61,6 +61,13 @@ specification.
     [[ref: DID Controllers]] to distribute only logs that extend the log they
     previously distributed, and [[ref: witnesses]] to approve at most one
     entry with the same predecessor.
+  - Adds the optional `heartbeat` [[ref: parameter]], an [[spec:ISO8601]]
+    [duration](https://www.rfc-editor.org/rfc/rfc3339#appendix-A). Once set, it cannot be changed or turned off, and the
+    [[ref: DID Controller]] has to distribute a valid new [[ref: log entry]] with a
+    `versionTime` within each heartbeat period. Otherwise the DID is deactivated as of the
+    deadline that was missed, including when resolving from an out-of-date copy of
+    the log, and [[ref: Resolvers]] **MUST NOT** serve cached results past
+    it. See [Heartbeat](#heartbeat).
   - Makes the Security and Privacy Considerations sections non-normative,
     moving the transport requirements into [Publishing and Retrieving DID Log
     Resources](#publishing-and-retrieving-did-log-resources), adds a [Forked

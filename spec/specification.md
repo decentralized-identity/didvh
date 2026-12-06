@@ -141,7 +141,7 @@ Each entry is a JSON object consisting of the following properties.
    Verification](#entry-hash-generation-and-verification) section of this
    specification.
 2. The value of `versionTime` **MUST** be a timestamp in UTC of the entry in
-   [[ref: ISO8601]] format, as asserted by the [[ref: DID Controller]]. The
+   [[spec:ISO8601]] format, as asserted by the [[ref: DID Controller]]. The
    timestamp **MUST** be the time the entry will be retrieved by a
    [[ref: witness]] or [[ref: Resolver]], or before. The timestamp **MUST** be
    expressed in whole seconds, with no fractional seconds (for example,
@@ -320,7 +320,7 @@ here.
       string* of the keys from step 2.1, as defined in [Generate
       SCID](#generate-scid).
    2. The value of `versionTime` string **MUST** be a valid UTC
-      [[ref: ISO8601]] date/time string in whole seconds, and the represented
+      [[spec:ISO8601]] date/time string in whole seconds, and the represented
       time **MUST** be before or equal to the current time.
    3. The value of the `parameters` property **MUST** be a JSON object defined
       at the discretion of the [[ref: DID Controller]]. The properties in this
@@ -439,7 +439,7 @@ registered in [[spec:DID-EXTENSION-RESOLUTION]].
 | `srcLog` | String | A reference to the [[ref: DID Log]] file. See [The `srcLog` and `srcWitness` Options](#the-srclog-and-srcwitness-options). |
 | `srcWitness` | String | A reference to the [witness proofs file](#the-witness-proofs-file). See [The `srcLog` and `srcWitness` Options](#the-srclog-and-srcwitness-options). |
 | `versionId` | String | Select a version by `versionId`, as defined in [Selecting a Version](#selecting-a-version). |
-| `versionTime` | [[ref: ISO8601]] string | Select the version active at a time, as defined in [Selecting a Version](#selecting-a-version). |
+| `versionTime` | [[spec:ISO8601]] string | Select the version active at a time, as defined in [Selecting a Version](#selecting-a-version). |
 | `versionNumber` | Positive integer | Select a version by version number, as defined in [Selecting a Version](#selecting-a-version). |
 | `checkWatchers` | Non-negative integer, or the string `all` | The number of the DID's listed [[ref: watchers]] from which the [[ref: Resolver]] **MUST** retrieve a copy of the [[ref: DID Log]]. Defaults to `0`. See [Comparing Copies of a DID Log](#comparing-copies-of-a-did-log). |
 | `extraWatchers` | List of `https` URLs | [[ref: Watchers]], which need not be listed in the [[ref: DID Log]], from each of which the [[ref: Resolver]] **MUST** retrieve a copy of the [[ref: DID Log]]. Defaults to an empty list. |
@@ -734,8 +734,14 @@ The following steps **MUST** be executed to resolve the [[ref: DIDDoc]] for a
    greater than `1` was given, or the [[ref: Resolver]] has retained a
    `versionId` from an earlier resolution of the DID, process the copies as
    described in [Comparing Copies of a DID Log](#comparing-copies-of-a-did-log).
-6. **Result.** Return the requested [[ref: DIDDoc]] (unless the DID is
-   deactivated, as defined in [Deactivate (Revoke)](#deactivate-revoke)) with
+6. **Heartbeat.** If a `heartbeat` is active at the last valid entry of the
+   [[ref: DID Log]] being resolved from (the reference copy, if copies were
+   compared), and the current time is later than that entry's [[ref: heartbeat
+   deadline]] plus the tolerance, the heartbeat was missed and the DID is
+   deactivated, as defined in [Heartbeat](#heartbeat).
+7. **Result.** Return the requested [[ref: DIDDoc]] (unless the DID is
+   deactivated, as defined in [Deactivate (Revoke)](#deactivate-revoke) and
+   [Heartbeat](#heartbeat)) with
    the metadata defined in [DID Resolution
    Metadata](#did-resolution-metadata), or the `error` listed there.
 
@@ -777,6 +783,14 @@ As noted in the [DID Log File](#the-did-log-file) section, [[ref: log entries]] 
 4. `state` -- the version's [[ref: DIDDoc]].
 5. `proof` -- a [[ref: Data Integrity]] proof for the [[ref: log entry]].
 
+If a `heartbeat` [[ref: parameter]] is active for the previous entry, then
+before processing each entry, the [[ref: Resolver]] **MUST** check the
+entry's `versionTime` against the heartbeat deadline of the previous entry,
+as defined in [Heartbeat](#heartbeat). If the heartbeat was missed, the
+[[ref: Resolver]] **MUST** stop processing the [[ref: DID Log]] at the
+previous entry. The entry and all later entries are not processed, and the
+DID is deactivated as defined in [Heartbeat](#heartbeat).
+
 For each entry:
 
 1. Update the currently active [[ref: parameters]] with the
@@ -811,7 +825,7 @@ For each entry:
       and **MUST** be verified per [Entry Hash Generation and
       Verification](#entry-hash-generation-and-verification). Verification
       **MUST** be performed for every entry.
-4. The `versionTime` **MUST** be a valid UTC [[ref: ISO8601]] string with
+4. The `versionTime` **MUST** be a valid UTC [[spec:ISO8601]] string with
    explicit `Z` (or `+00:00`); values without a zone designator, or expressing
    a non-UTC zone, **MUST** cause the entry to fail verification.
    - The `versionTime` **MUST** be in whole seconds. Values with fractional
@@ -894,6 +908,11 @@ keys.
    entry failed verification, include the `invalid-entries` warning defined
    in [DID Resolution Metadata](#did-resolution-metadata).
 
+If the DID missed a heartbeat, the valid entries end at the last on-time
+entry, and the result is as defined in [Heartbeat](#heartbeat): no
+[[ref: DIDDoc]] is returned for the current version, or for a version at or
+after the [[ref: heartbeat deadline]], because the DID is deactivated.
+
 The `problemDetails` of an `invalidDid` or `featureNotSupported` error, and
 the `message` of an
 `invalid-entries` warning, **SHOULD** identify the entry that failed
@@ -904,7 +923,9 @@ While caching policies are an implementation matter and largely outside the
 scope of this specification, [[ref: Resolvers]] **SHOULD NOT** cache a DID
 that fails verification. This ensures that the [[ref: DID Controller]] has
 the opportunity to recover a DID that may have been erroneously or
-maliciously invalidated.
+maliciously invalidated. [[ref: Resolvers]] **MUST NOT** serve a cached
+result for a DID with a `heartbeat` after its heartbeat deadline, as defined
+in [Heartbeat](#heartbeat).
 
 ##### Comparing Copies of a DID Log
 
@@ -1049,8 +1070,11 @@ options](#didvh-resolution-options).
 - **By `versionId`:** the [[ref: log entry]] whose `versionId` is exactly
   equal to the given value.
 - **By `versionTime`:** the [[ref: log entry]] that was active at the given
-  [[ref: ISO8601]] time — the entry with the latest `versionTime` that is not
-  later than the given time.
+  [[spec:ISO8601]] time — the entry with the latest `versionTime` that is not
+  later than the given time. If the DID missed a heartbeat and the given time
+  is at or after the [[ref: heartbeat deadline]], no [[ref: DIDDoc]] is returned,
+  because the DID is deactivated at that time, as defined in
+  [Heartbeat](#heartbeat).
 - **By `versionNumber`:** the [[ref: log entry]] whose version number — the
   integer that precedes the `-` in its `versionId` — equals the given positive
   integer.
@@ -1085,6 +1109,7 @@ As defined in [[spec:DID-RESOLUTION]], a `did:vh` [[ref: Resolver]]
   "scid": "QmPEQVM1JPTyrvEgBcDXwjK4TeyLGSX1PxjgyeAisdWM1p",
   "deactivated": false,
   "ttl": 3600,
+  "heartbeat": "P30D",
   "witness": { ... },
   "watchers": [ ... ]
 }
@@ -1095,19 +1120,23 @@ where the items in the metadata are:
 - `versionId` — The `versionId` of the [[ref: DID log entry]] of the resolved
   [[ref: DIDDoc]] version.
 - `versionTime` — The `versionTime` of the [[ref: DID log entry]] of the
-  resolved [[ref: DIDDoc]] version, as an [[ref: ISO8601]] timestamp.
+  resolved [[ref: DIDDoc]] version, as an [[spec:ISO8601]] timestamp.
 - `created` — The `versionTime` of the first [[ref: DID log entry]], as an
-  [[ref: ISO8601]] timestamp: when, according to the
+  [[spec:ISO8601]] timestamp: when, according to the
   [[ref: DID Controller]], the DID was created.
 - `updated` — The `versionTime` of the last valid [[ref: DID log entry]], as
-  an [[ref: ISO8601]] timestamp.
+  an [[spec:ISO8601]] timestamp.
 - `scid` — The [[ref: SCID]] of the DID.
 - `deactivated` — A boolean that is `true` if the DID has been deactivated,
-  as defined in [Deactivate (Revoke)](#deactivate-revoke), even when an
-  earlier version was resolved; otherwise `false`.
+  as defined in [Deactivate (Revoke)](#deactivate-revoke) and
+  [Heartbeat](#heartbeat), even when an earlier version was resolved;
+  otherwise `false`.
 - `ttl` — The active `ttl` [[ref: parameter]], an unsigned integer number of
   seconds: guidance from the [[ref: DID Controller]] on how long to cache the
   resolution result.
+- `heartbeat` — The DID's `heartbeat` [[ref: parameter]] value, an
+  [[spec:ISO8601]] [duration](https://www.rfc-editor.org/rfc/rfc3339#appendix-A) string, if one is set. It is omitted when the DID
+  has no heartbeat. See [Heartbeat](#heartbeat).
 - `witness` — The active `witness` [[ref: parameter]] object, as defined in
   [The `witness` Parameter](#the-witness-parameter), if [[ref: witnesses]]
   are active, with its `threshold` as a positive integer.
@@ -1116,7 +1145,9 @@ where the items in the metadata are:
 
 "Active" means as set by the last valid [[ref: DID log entry]]. That is the
 last entry in the [[ref: DID Log]] unless later entries fail verification, in
-which case it is the last entry before the first failure.
+which case it is the last entry before the first failure, or the DID missed
+a heartbeat, in which case it is the last on-time entry (see
+[Heartbeat](#heartbeat)).
 
 Metadata values have the same data types as the [[ref: parameters]] and
 [[ref: log entry]] properties they come from. `updated`, and the values marked
@@ -1396,7 +1427,7 @@ existing [[ref: DID Log]] (`did.jsonl`), and distributes the result. The process
    1. The value of `versionId` **MUST** be the value of `versionId` from the
       *previous* [[ref: DID log entry]].
    2. The `versionTime` value **MUST** be a string that is an
-      [[ref: ISO8601]] format UTC timestamp in whole seconds. The time
+      [[spec:ISO8601]] format UTC timestamp in whole seconds. The time
       **MUST** be greater than the time of the previous [[ref: log entry]],
       and **MUST** be the time the entry will be retrieved by a
       [[ref: witness]] or [[ref: Resolver]], or before.
@@ -1438,6 +1469,11 @@ existing [[ref: DID Log]] (`did.jsonl`), and distributes the result. The process
     [[ref: watchers]] (see [DID Watchers](#did-watchers)), and sending it to
     peers.
 
+If the DID has a `heartbeat`, the [[ref: DID Controller]] **MUST** distribute a valid
+new [[ref: log entry]] with a `versionTime` before the
+[[ref: heartbeat deadline]] of the last entry, or
+the DID is deactivated, as defined in [Heartbeat](#heartbeat).
+
 A [[ref: DID Controller]] **MUST** only distribute a [[ref: DID Log]] that
 extends the log it most recently distributed: every distributed
 [[ref: log entry]] is retained, and the new [[ref: log entry]]'s predecessor
@@ -1466,6 +1502,11 @@ only the new entries. A party that receives new [[ref: DID log entries]] for a
    held files unchanged.
 
 A party **SHOULD** keep a rejected update as evidence of duplicity.
+
+If the appended entries come after a missed heartbeat (see
+[Heartbeat](#heartbeat)), resolution in step 3 returns no [[ref: DIDDoc]],
+because the DID is deactivated, and the update is rejected. The held [[ref: DID Log]] already shows that the
+DID is deactivated.
 
 No second copy of the log is needed to detect an update that does not extend
 the held log. The [[ref: entry hash]] of each entry is calculated with the
@@ -1508,6 +1549,13 @@ default, and no further entry can be signed: a [[ref: Resolver]] treats any
 entry after it as failing verification, as defined in [Authorized
 Keys](#authorized-keys), just as it does any entry after a deactivating
 entry.
+
+A DID with a `heartbeat` [[ref: parameter]] is deactivated if the [[ref: DID Controller]] does not distribute a valid new
+[[ref: log entry]] with a `versionTime` before the
+[[ref: heartbeat deadline]], as defined in [Heartbeat](#heartbeat).
+[[ref: Resolvers]] then treat the DID as they do one deactivated with
+`deactivated: true`. Combined with setting `nextKeyHashes` to `[]`, this lets
+a [[ref: DID Controller]] have a DID deactivate itself at a known time.
 
 Unlike `did:webvh`, removing a published [[ref: DID Log]] does not effectively
 deactivate a `did:vh` DID, because copies may be held by [[ref: watchers]],
@@ -1682,6 +1730,9 @@ staleness by sourcing the log from a source expected to be current — such as
 a [[ref: watcher]] listed in the log — rather than relying only on a cached
 copy or a copy supplied by the party presenting the DID. The `ttl` metadata
 indicates how long the [[ref: DID Controller]] expects a copy to stay current.
+For a DID with a `heartbeat`, a copy older than one heartbeat period resolves
+as deactivated, so a client holding it has to get a newer copy (see
+[Heartbeat](#heartbeat)).
 
 A client that obtains copies from more than one source can compare them. If
 one extends the other, the longer is the more current. If neither extends the
@@ -1742,7 +1793,8 @@ the `did:vh` DID Method specification being used.
 
 - **Deactivation**: Parameters that support deactivation (such as `witness`
   or `nextKeyHashes`) are set to defined values, described below, to indicate
-  they are no longer active.
+  they are no longer active. The `heartbeat` [[ref: parameter]] cannot be
+  turned off once set.
 
 - The JSON `null` value **MUST NOT** be used to indicate default or
   deactivated values, as it removes the typing information required for
@@ -1874,9 +1926,147 @@ values.
     [[ref: DID log entry]].
   - If set to `0`, indicates that the [[ref: DID Controller]] expects the DID
     not to be cached.
+  - A [[ref: Resolver]] **MUST NOT** serve a cached result after the DID's
+    [[ref: heartbeat deadline]], whatever the `ttl`, as defined in
+    [Heartbeat](#heartbeat).
+- `heartbeat`: A string containing an [[spec:ISO8601]] [duration](https://www.rfc-editor.org/rfc/rfc3339#appendix-A), such as
+  `P30D` (30 days), `PT12H` (12 hours), `P1M` (1 month), or `P1Y` (1 year),
+  that sets the longest time allowed between [[ref: log entries]]. If the
+  [[ref: DID Controller]] does not distribute a valid new [[ref: log entry]]
+  with a `versionTime` within that time, the DID is deactivated. See [Heartbeat](#heartbeat) for how
+  [[ref: Resolvers]] apply it.
+  - Optional. If it is not set, the DID has no heartbeat, and there is no
+    limit on the time between [[ref: log entries]].
+  - The value **MUST** match the `duration` rule of the [[spec:ISO8601]]
+    duration grammar in [RFC 3339 Appendix A](https://www.rfc-editor.org/rfc/rfc3339#appendix-A), and **MUST** be
+    greater than zero. That grammar allows whole numbers of years (`Y`),
+    months (`M`), and days (`D`), then, after a `T`, hours (`H`), minutes
+    (`M`), and seconds (`S`), or a number of weeks on its own (`PnW`).
+    Within the date part and within the time part, no component can be
+    skipped between the first and last used. For example, `P1Y2D` and
+    `PT1H5S` are not allowed, and are written `P1Y0M2D` and `PT1H0M5S`.
+    Fractions, such as `PT0.5S`, are not allowed.
+  - **MAY** be set in any [[ref: log entry]]. It takes effect from the
+    `versionTime` of the entry that sets it.
+  - Once set, it cannot be changed or removed. If not set in later
+    [[ref: log entries]], its value is retained. A later
+    [[ref: log entry]] **MAY** include the same value, and a
+    [[ref: log entry]] that includes a different value **MUST** fail
+    verification.
 
 `did:vh` does not use the `did:webvh` `portable` [[ref: parameter]]. An entry
 that includes it **MUST** fail verification.
+
+#### Heartbeat
+
+The `heartbeat` [[ref: parameter]] lets a [[ref: DID Controller]] commit to
+distributing a valid new [[ref: log entry]] at least once in every heartbeat
+period, measured by the entries' `versionTime` values. If no such entry is distributed in time, the DID is
+deactivated. A heartbeat limits
+how long a DID stays usable after its [[ref: DID Controller]] stops
+maintaining it, for example after losing its keys or after the organization
+that controls it closes. It also limits how long an old copy of the
+[[ref: DID Log]] can be passed off as the current one. Using a heartbeat is
+optional. Once set, it cannot be changed or turned off.
+
+A [[ref: DID Controller]] that sets a `heartbeat` **MUST** distribute a valid
+new [[ref: log entry]] with a `versionTime` before each heartbeat deadline. An entry that changes
+nothing except the required `nextKeyHashes` is enough. An entry with a `versionTime` at the
+deadline is late. No allowance is made
+for clock differences, because the deadline and the `versionTime` both come
+from the [[ref: DID Controller]]. If
+[[ref: witnesses]] are active, the [[ref: DID Controller]] has to allow time
+to collect the witness proofs before the deadline.
+
+**Heartbeat deadline.** The heartbeat deadline of a [[ref: log entry]] that
+has a `heartbeat` active (set in that entry or an earlier one) is the
+entry's `versionTime` plus the `heartbeat` duration. The duration is added
+in UTC, largest component first: years and months are added to the
+calendar date, then weeks and days, then hours, minutes and seconds. If
+adding years or months gives a day that does not exist in the resulting
+month, the last day of that month is used. For example, the deadline of an
+entry with a `versionTime` of `2025-01-31T09:00:00Z` and a `heartbeat` of
+`P1M` is `2025-02-28T09:00:00Z`.
+
+**Missed heartbeat.** A heartbeat is missed when either:
+
+1. the `versionTime` of a [[ref: log entry]] is at or after the heartbeat
+   deadline of the previous entry, or
+2. the [[ref: Resolver]]'s current time is later than the heartbeat deadline
+   of the last valid [[ref: log entry]] of the [[ref: DID Log]] it resolves
+   from (the reference copy, if copies were compared) plus the tolerance.
+
+In the first case, both times come from the [[ref: DID Controller]], so no
+allowance is made for clock differences: an entry whose `versionTime` is
+at the deadline, or later, misses the heartbeat. In the second case,
+a time from the [[ref: DID Controller]] is compared with the [[ref: Resolver]]'s own
+clock, so a tolerance allows for small differences between the two clocks.
+It is the tolerance used to check that a `versionTime` is not in the
+future, as defined in [Resolution
+Algorithm](#resolution-algorithm): it is implementation-defined and **SHOULD** be
+no more than 5 minutes.
+
+When a heartbeat is missed, the DID is deactivated as of the heartbeat
+deadline of the last entry distributed on time (the *last on-time entry*).
+The tolerance does not move the deadline. [[ref: Resolvers]] **MUST** process a DID with a
+missed heartbeat as follows:
+
+- Processing of the [[ref: DID Log]] **MUST** stop after the last on-time
+  entry. Later [[ref: log entries]] are not processed, and their
+  [[ref: DIDDoc]]s **MUST NOT** be returned. They do not fail verification,
+  and no `invalid-entries` warning is given for them.
+- A request for the current [[ref: DIDDoc]], for a `versionTime` at or after
+  the deadline, or for the `versionId` or `versionNumber` of an entry after
+  the last on-time entry, **MUST NOT** return a [[ref: DIDDoc]], because
+  the DID is deactivated, and **MUST** include `"deactivated": true` in the DID Document Metadata, as
+  for a DID deactivated with the `deactivated` [[ref: parameter]]. This is
+  not an error.
+- A request for the last on-time entry or an earlier one, using the
+  `versionId`, `versionNumber`, or a `versionTime` before the deadline,
+  returns that [[ref: DIDDoc]] with `"deactivated": true` in the DID
+  Document Metadata, as for any deactivated DID (see [Deactivate
+  (Revoke)](#deactivate-revoke)).
+
+The deactivation is permanent. Because it is determined from the
+`versionTime` values in the [[ref: DID Log]], distributing more
+[[ref: log entries]] after a missed heartbeat cannot reactivate the DID.
+
+**Out-of-date copies.** A `did:vh` [[ref: Resolver]] checks the heartbeat
+against the copy of the [[ref: DID Log]] it resolves from. If that copy is
+out of date, such as an old copy held by a client or a peer, and the current
+time is past the heartbeat deadline of its last entry, the DID is treated as
+deactivated, even if the [[ref: DID Controller]] has distributed newer
+entries elsewhere. A client that gets this result can get a current copy,
+for example from a [[ref: watcher]] with the `checkWatchers` or
+`extraWatchers` [resolution options](#didvh-resolution-options). If a copy
+that extends the old one has entries distributed on time, it becomes the
+reference copy and the DID is not deactivated. This is how a heartbeat limits
+staleness: a client cannot keep relying on an old copy for longer than one
+heartbeat period.
+
+**Caching.** A [[ref: Resolver]] **MUST NOT** serve a cached resolution
+result for a DID with a `heartbeat` after the heartbeat deadline of the last
+[[ref: log entry]] in that result, plus the tolerance, whatever the `ttl`.
+After that time, the [[ref: Resolver]] **MUST** process a [[ref: DID Log]]
+again. If no copy it has, or is given, contains a valid new entry with a
+`versionTime` before that deadline, the DID is deactivated.
+
+**Interaction with other parameters.**
+
+- A `heartbeat` can be used with `nextKeyHashes` set to `[]`. Because no
+  further entry can then be distributed, the DID becomes deactivated at the
+  heartbeat deadline of that entry. A [[ref: DID Controller]] can use this to
+  have a DID expire at a known time.
+- A DID deactivated with `deactivated: true` needs no further
+  [[ref: log entries]], and the heartbeat has no further effect.
+
+:::note
+The heartbeat is checked against the `versionTime` values that the
+[[ref: DID Controller]] puts in the [[ref: log entries]]. A heartbeat shows
+that the holder of an authorized key signed an entry with that time. It
+does not show when the entry was distributed. See the [Security
+Considerations](#security-considerations) for what this means.
+:::
 
 #### Cryptographic Agility
 
@@ -1961,7 +2151,7 @@ Where:
         unambiguous. With one signing key, the signing key string is that
         key's [[ref: multikey]].
    - The `versionTime` entry, which **MUST** be a string that is the current
-     time in UTC [[ref: ISO8601]] format in whole seconds, e.g.,
+     time in UTC [[spec:ISO8601]] format in whole seconds, e.g.,
      `"2024-04-05T07:32:58Z"`
    - The complete `parameters` for the initial [[ref: log entry]] as defined
      by the [[ref: DID Controller]], with the placeholder wherever the

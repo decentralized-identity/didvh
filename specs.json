@@ -24,6 +24,15 @@
       "output_path": "./next",
       "spec_refs": [
         {
+          "ISO8601": {
+            "href": "https://www.iso.org/standard/70907.html",
+            "title": "ISO 8601-1:2019 Date and time — Representations for information interchange — Part 1: Basic rules",
+            "rawDate": "2019-02",
+            "authors": ["International Organization for Standardization"],
+            "status": "International Standard"
+          }
+        },
+        {
           "multiformats": {
             "href": "https://datatracker.ietf.org/doc/draft-multiformats-multibase/08/",
             "title": "Multiformats",
