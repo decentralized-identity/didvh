@@ -22,9 +22,19 @@ specification.
   - Defines the result of processing a log in which an entry fails
     verification, and uses the `featureNotSupported` error for a `method`
     version the [[ref: Resolver]] does not support.
-  - States that no entry can follow one that sets `updateKeys` to `[]`, and
-    that [[ref: pre-rotation]] is active for an entry only if the
-    `nextKeyHashes` in effect before it is non-empty.
+  - Changes key authorization. `updateKeys` is not used. The keys
+    that sign the first entry are instead bound into the [[ref: SCID]]: the
+    `versionId` input to the [[ref: SCID]] is their [[ref: multikeys]],
+    sorted and separated by spaces, and the first entry has one proof from
+    each of them. Log entry proofs identify their key with a
+    `did:key:<multikey>#<multikey>` `verificationMethod`.
+    `nextKeyHashes` is required in every entry: every proof on a later entry
+    is signed by a key whose hash is in the previous entry's
+    `nextKeyHashes`, and a key can sign only one entry. An entry can have
+    more than one proof, such as for hybrid signatures. A hash
+    can be listed in several entries. Setting
+    `nextKeyHashes` to `[]` stops further updates, where in `did:webvh` v1.0
+    it turns off the commitment to next keys.
   - Returns `ttl` and the `witness` `threshold` as integers in the DID
     Document Metadata, as now permitted by DID Resolution.
   - Makes retaining a `versionId` from an earlier resolution optional for a
@@ -51,6 +61,13 @@ specification.
     [[ref: DID Controllers]] to distribute only logs that extend the log they
     previously distributed, and [[ref: witnesses]] to approve at most one
     entry with the same predecessor.
+  - Adds the optional `heartbeat` [[ref: parameter]], an [[spec:ISO8601]]
+    [duration](https://www.rfc-editor.org/rfc/rfc3339#appendix-A). Once set, it cannot be changed or turned off, and the
+    [[ref: DID Controller]] has to distribute a valid new [[ref: log entry]] with a
+    `versionTime` within each heartbeat period. Otherwise the DID is deactivated as of the
+    deadline that was missed, including when resolving from an out-of-date copy of
+    the log, and [[ref: Resolvers]] **MUST NOT** serve cached results past
+    it. See [Heartbeat](#heartbeat).
   - Makes the Security and Privacy Considerations sections non-normative,
     moving the transport requirements into [Publishing and Retrieving DID Log
     Resources](#publishing-and-retrieving-did-log-resources), adds a [Forked

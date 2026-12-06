@@ -31,7 +31,11 @@ The resulting threats, and their mitigations, are:
   before; and a client can ask the [[ref: Resolver]] to compare the copy with
   those held by [[ref: watchers]] (see [Comparing Copies of a DID
   Log](#comparing-copies-of-a-did-log) and [Log Freshness and
-  Duplicity](#log-freshness-and-duplicity)).
+  Duplicity](#log-freshness-and-duplicity)). For a DID with a `heartbeat`, a
+  copy is treated as deactivated once the current time passes the [[ref: heartbeat
+  deadline]] of its last entry, which limits how long an old copy can be
+  passed off as current, to at most one heartbeat period (see
+  [Heartbeat](#heartbeat)).
 - **Duplicity (split view).** A [[ref: DID Controller]], or an attacker with
   its update keys, creates two different extensions of one log and gives them
   to different parties. This specification requires
@@ -56,8 +60,11 @@ The resulting threats, and their mitigations, are:
   the web location is a second factor an attacker who steals the update keys
   also needs in order to publish. A `did:vh` log has no such location, so an
   attacker with the update keys can distribute a valid update through any
-  source. Mitigation: [[ref: DID Controllers]] are expected to use
-  [[ref: pre-rotation]] (see [Authorized Keys](#authorized-keys)), and to use
+  source. Mitigation: `did:vh` requires each entry to commit to the hashes
+  of the keys that can sign the next entry (see [Authorized
+  Keys](#authorized-keys)), so the keys that sign each entry are
+  revealed only when they are used and cannot sign again, and
+  [[ref: DID Controllers]] are expected to use
   [[ref: witnesses]] for DIDs relied on by many parties, so that an update
   also needs the approval of a threshold of [[ref: witnesses]] (see [DID
   Witnesses](#did-witnesses)).
@@ -71,10 +78,10 @@ threshold of the [[ref: witnesses]], if any — created both. That party is the
 an attacker able to derive private keys from public keys, such as one with a
 cryptographically relevant quantum computer. Such an attacker can sign as the
 [[ref: witnesses]] too, so the rule that a [[ref: witness]] approves at most
-one child of an entry does not help, and [[ref: pre-rotation]] protects only
-entries not yet published: each published entry reveals the public keys an
-attacker would need to sign an alternative to it. Pre-rotation does still stop
-the attacker from extending the genuine branch.
+one child of an entry does not help, and committing to the next keys
+protects only entries not yet published: each published entry reveals the
+public keys an attacker would need to sign an alternative to it. The
+commitment does still stop the attacker from extending the genuine branch.
 
 Verification cannot show which branch is genuine, and the copy passed to the
 [[ref: Resolver]] has no special standing — a forked branch can be passed
@@ -246,17 +253,32 @@ Residual risks include:
     it does not compromise the integrity of the log entries themselves, nor
     the verifiability of the DID.
 - Compromise of [[ref: DID Controller]] private keys.
-  - A [[ref: DID Controller]] can mitigate this risk through the use of
-    [pre-rotation keys](#pre-rotation-key-hash-generation-and-verification),
-    treating each revealed pre-rotation key as spent and never reusing it.
-    Reuse of a revealed key is not invalid, but it reduces the containment
-    that pre-rotation provides.
+  - [Committed next keys](#next-key-hash-generation-and-verification)
+    limit this risk: a compromised key that has already signed an entry
+    cannot sign another, and a key committed in `nextKeyHashes` but not
+    yet used is not revealed.
   - Other good security practices also help, such as using hardware security
     modules (HSMs) or secure enclaves for key storage, enforcing strong access
     controls, maintaining secure backups of critical keys, and performing
     regular key rotations.
 - Weaknesses in underlying cryptographic algorithms after deployment.
 - Misconfiguration of cache control or TTL values.
+- Limits of the heartbeat.
+  - The heartbeat is checked against the `versionTime` that the
+    [[ref: DID Controller]] puts in each entry, not against when the entry
+    was distributed. Because a [[ref: Resolver]] rejects only `versionTime`
+    values in the future, a holder of authorized keys can sign entries in
+    advance with later `versionTime` values and distribute them later, so
+    that the DID appears to be maintained. Committing to next keys limits
+    this to the keys committed in each entry, but does not prevent it.
+  - A heartbeat that is too short for the [[ref: DID Controller]]'s
+    distribution process, including collecting [[ref: witness]] proofs, can
+    deactivate a DID by accident. The deactivation is permanent.
+  - Resolvers that ignore the [[ref: heartbeat deadline]] when caching can return a
+    DID that has since been deactivated.
+  - Parties that hold only an old copy of the [[ref: DID Log]], such as
+    peers that exchange logs directly, will see the DID as deactivated once
+    the heartbeat deadline of that copy passes, until they get a newer copy.
 - Implementation errors in [[ref: Resolvers]] or [[ref: DID Controllers]].
 - Resolvers operating in contexts where they may encounter large numbers of
   previously-unseen DIDs — such as open verification services — face elevated
@@ -269,7 +291,9 @@ Residual risks include:
 All DID operations (create, update, deactivate) are integrity-protected by the
 cryptographic verification of [[ref: DID Log entries]]. Update authentication
 is provided by verifying the [[ref: DID Controller]]'s proof(s) against the
-active `updateKeys` in the DID [[ref: parameters]] (see [Authorized
+keys authorized for the entry: the keys bound into the [[ref: SCID]] for the
+first entry, or a key committed in the previous entry's
+`nextKeyHashes` that has not signed an earlier entry (see [Authorized
 Keys](#authorized-keys)).
 
 Because a `did:vh` [[ref: DID Log]] and its entries are self-certifying, they
@@ -282,7 +306,8 @@ transport channel.
 ### Authentication Characteristics
 
 The authentication of DID updates is based on possession of the private keys
-associated with the update and pre-rotation keys. The security of the DID
+associated with the keys that sign the first entry, which are bound into the
+[[ref: SCID]], and the keys committed in `nextKeyHashes`. The security of the DID
 therefore depends on the strength of these keys, their secure storage, and the
 cryptographic algorithms used.
 
@@ -342,16 +367,56 @@ the `Access-Control-Allow-Origin: *` header for this reason.
 
 ### Post Quantum Attacks
 
-The `did:vh` [[ref: Key Pre-Rotation]] approach provides enough flexibility
-for "post-quantum safety." For guidance on mitigating post-quantum attacks,
-implementers are advised to consult the [corresponding `did:webvh`
-Implementation Guide
+A sufficiently capable quantum computer is expected to be able to calculate
+the private key of an elliptic curve key pair, such as an Ed25519 key used
+with the `eddsa-jcs-2022` cryptosuite, from its public key. An attacker able
+to do so could use any public key it sees to sign an update to the DID.
+
+`did:vh` requires each entry to commit, by hash, to the keys that can sign
+the next entry, and allows each key to sign only one entry. This technique,
+known as [[ref: key pre-rotation]], limits this threat for the keys that
+authorize updates:
+
+- A key that can sign the next [[ref: log entry]] is published only as a
+  hash, in the previous entry's `nextKeyHashes`. Calculating a public key
+  from its hash is not expected to become feasible with a quantum computer,
+  so the attack cannot start until the key is revealed.
+- A key is revealed only when it signs an entry, and it then becomes a
+  [[ref: used key]] that cannot sign a later entry in the log. Calculating
+  its private key therefore does not let the attacker extend the genuine
+  [[ref: DID Log]].
+
+Committing to the next keys is especially valuable for `did:vh`, for the reason
+given under [No Authoritative Location](#no-authoritative-location). Some
+exposure remains:
+
+- **Alternative entries signed with revealed keys.** Each published entry
+  reveals the key that signed it. An attacker that calculates that private
+  key can sign a *different* entry in the same position, starting an
+  alternative branch of the log in which the key has not been used. The same
+  applies to an entry that has been shared, such as with [[ref: witnesses]],
+  but not yet published. A `did:vh` log has no web location whose control
+  the attacker would also need, so the result is a forked log, as described
+  in [Forked Logs](#forked-logs).
+- **Keys in the DIDDoc.** Committing to the next keys protects only the keys
+  that authorize updates. Verification methods in the [[ref: DIDDoc]] are public, so a
+  [[ref: DID Controller]] **SHOULD NOT** also use a key that authorizes
+  updates as a verification method in the [[ref: DIDDoc]].
+- **Witness keys.** [[ref: Witness]] `did:key` public keys are published and
+  are not committed to in advance, so an attacker able to calculate their private keys
+  could forge witness proofs. Witnesses alone do not allow an attacker to
+  extend the genuine log, because each entry also has to be signed by an
+  authorized key, but they do not stop the alternative branches described
+  above.
+
+The defence against an attacker able to calculate private keys is to move to
+a post-quantum cryptosuite, by upgrading the `method` version to one that
+permits it (see [Cryptographic Agility](#cryptographic-agility)), before such
+an attack is possible. For more guidance on mitigating
+post-quantum attacks, implementers are advised to consult the [corresponding
+`did:webvh` Implementation Guide
 section](https://didwebvh.info/latest/implementers-guide/prerotation-keys/#post-quantum-attacks),
-which applies equally to `did:vh`. [[ref: Pre-rotation]] is especially
-valuable for `did:vh`, for the reason given under [No Authoritative
-Location](#no-authoritative-location). Pre-rotation protects entries not yet
-published, but not entries already published, whose public keys are known;
-see [Forked Logs](#forked-logs).
+which applies equally to `did:vh`.
 
 ### Implementation Hygiene
 
