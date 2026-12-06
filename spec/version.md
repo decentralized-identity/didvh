@@ -22,13 +22,19 @@ specification.
   - Defines the result of processing a log in which an entry fails
     verification, and uses the `featureNotSupported` error for a `method`
     version the [[ref: Resolver]] does not support.
-  - Requires [[ref: key pre-rotation]]. `updateKeys` appears only in the
-    first entry, binding the keys that sign it into the [[ref: SCID]].
-    `nextKeyHashes` is replaced by `prerotationHashes`, required in every
-    entry: each later entry is signed by a key whose hash is in the previous
-    entry's `prerotationHashes`, and a key can sign only one entry. A hash
-    can be listed in several entries, such as for a recovery key. Setting
-    `prerotationHashes` to `[]` stops further updates.
+  - Changes key authorization. `updateKeys` is not used. The keys
+    that sign the first entry are instead bound into the [[ref: SCID]]: the
+    `versionId` input to the [[ref: SCID]] is their [[ref: multikeys]],
+    sorted and separated by spaces, and the first entry has one proof from
+    each of them. Log entry proofs identify their key with a
+    `did:key:<multikey>#<multikey>` `verificationMethod`.
+    `nextKeyHashes` is required in every entry: every proof on a later entry
+    is signed by a key whose hash is in the previous entry's
+    `nextKeyHashes`, and a key can sign only one entry. An entry can have
+    more than one proof, such as for hybrid signatures. A hash
+    can be listed in several entries. Setting
+    `nextKeyHashes` to `[]` stops further updates, where in `did:webvh` v1.0
+    it turns off the commitment to next keys.
   - Returns `ttl` and the `witness` `threshold` as integers in the DID
     Document Metadata, as now permitted by DID Resolution.
   - Makes retaining a `versionId` from an earlier resolution optional for a

@@ -39,9 +39,10 @@ is the authentic history of the DID, wherever it came from.
   of updates to the [[ref: DIDDoc]], from creation to deactivation.
 - [[ref: DIDDoc]] updates containing a proof signed by a
   [[ref: DID Controller]]-authorized key.
-- Required "pre-rotation": each update commits to hashes of the keys that
-  can sign the next update, preventing the loss of control of a DID in cases
-  where an active private key is compromised.
+- Committed next keys: each update commits to the hashes of the only keys
+  allowed to sign the next update, and each key can sign only one update (a
+  technique known as key pre-rotation). This prevents the loss of control of
+  a DID in cases where an active private key is compromised.
 - An optional mechanism for having collaborating [[ref: witnesses]] approve
   updates to the DID by a [[ref: DID Controller]] before they are distributed.
 - Support for cryptographic agility through versioned specification upgrades,
@@ -63,7 +64,7 @@ properties that a web-located DID cannot have:
   once.
 - **Peer-to-peer use.** A `did:vh` DID can be used between two parties who
   exchange their [[ref: DID Logs]] directly, in the manner of `did:peer`
-  [[spec:DID-PEER]], while still supporting key rotation, pre-rotation and the
+  [[spec:DID-PEER]], while still supporting key rotation, committed next keys and the
   other `did:vh` features.
 
 `did:vh` is comparable to the `did:scid:vh` format of the proposed

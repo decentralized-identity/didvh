@@ -6,7 +6,7 @@
 encoding. Used in `did:vh` for encoding hashes for [[ref: SCIDs]] and
 [[ref: entry hashes]]. `did:vh` uses the plain base58btc encoding, without a
 [[ref: multibase]] prefix, for [[ref: SCIDs]], [[ref: entry hashes]] and
-`prerotationHashes` values: for example, a SHA-256 [[ref: multihash]] encodes to a
+`nextKeyHashes` values: for example, a SHA-256 [[ref: multihash]] encodes to a
 string beginning `Qm`, not `zQm`.
 
 [[def: Data Integrity]]
@@ -139,13 +139,13 @@ lasting identifiers -- decades.
 
 [[def: Pre-Rotation, Key Pre-Rotation, Pre-Rotation Key]]
 
-~ A technique for a controller of a cryptographic key to commit to the public
-key it will rotate to next, without exposing that actual public key. It
-protects from an attacker that gains knowledge of the current private key from
-being able to rotate to a new key known only to the attacker. `did:vh`
-requires pre-rotation: each [[ref: log entry]] commits, in its
-`prerotationHashes` [[ref: parameter]], to the keys that can sign the next
-entry.
+~ A technique, known as key pre-rotation, for a controller of a
+cryptographic key to commit to the public key it will rotate to next, without
+exposing that public key. It prevents an attacker that gains knowledge of the
+current private key from rotating to a new key known only to the attacker. In
+`did:vh`, each [[ref: log entry]] commits, in its `nextKeyHashes`
+[[ref: parameter]], to the hashes of the keys that can sign the next entry,
+and each key can sign only one entry.
 
 [[def: Resolver, Resolvers]]
 
@@ -159,13 +159,14 @@ historical [[ref: DIDDoc]].
 ~ An object identifier derived from initial data such that an attacker could
 not create a new object with the same identifier. The input for a `did:vh`
 SCID is the initial [[ref: DID log entry]] with the placeholder `{SCID}`
-wherever the SCID is to be placed. A `did:vh` DID is `did:vh:` followed by its
+wherever the SCID is to be placed and the public keys that sign the entry as
+its `versionId`. A `did:vh` DID is `did:vh:` followed by its
 SCID.
 
 [[def: used key, used keys]]
 
-~ A key that can no longer authorize a [[ref: log entry]]: a key in the first
-entry's `updateKeys`, or a key that signed a later entry. See [Authorized
+~ A key that can no longer authorize a [[ref: log entry]]: a key that signed
+a proof of an earlier entry. See [Authorized
 Keys](#authorized-keys).
 
 [[def: Verifiable Credential, Verifiable Credentials]]
