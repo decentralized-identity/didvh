@@ -71,16 +71,6 @@ locate and retrieve specific content associated with a DID. Examples include
 configuration files, schemas, credential definitions, logos, images or other
 data linked to the DID.
 
-[[def: did:key]]
-
-~ `did:key` as described in the [W3C CCG
-specification](https://w3c-ccg.github.io/did-key-spec/) is a DID method that
-derives a DID document directly from a single, encoded cryptographic public
-key, requiring no registry, ledger, or network interaction to resolve.
-`did:vh` uses `did:key` DIDs to identify [[ref: witnesses]], where its
-cryptographic self-sufficiency means a witness proof can be verified without
-resolving anything.
-
 [[def: Entry Hash, entryHash, entry hashes]]
 
 ~ A `did:vh` entry hash is a hash generated using a formally defined process
@@ -108,15 +98,27 @@ that it is suitable for verifiable hashing or signing.
 of JSON with whitespace removed and separated by a newline that is convenient
 for handling streaming JSON data or log files.
 
+[[def: ML-DSA]]
+
+~ The Module-Lattice-Based Digital Signature Algorithm, standardized by NIST
+in [[spec:fips-204]], designed to resist attacks by quantum computers.
+`did:vh` permits ML-DSA-65 keys, used with the `mldsa65-jcs-2024`
+[[ref: Data Integrity]] cryptosuite defined in
+[[spec:di-quantum-resistant]], to sign [[ref: log entries]] and
+[[ref: witness]] proofs.
+
 [[def: multibase]]
 
 ~ A specification for encoding binary data as a string using a prefix that
 indicates the encoding.
 
-[[def: multikey]]
+[[def: multikey, multikeys]]
 
 ~ A verification method that encodes key types into a single binary stream
-that is then encoded as a [[ref: multibase]] value.
+that is then encoded as a [[ref: multibase]] value. In `did:vh`, the
+[[ref: multikey]] of an Ed25519 key is [[ref: base58btc]] encoded and begins
+`z6Mk`, and that of an [[ref: ML-DSA]]-65 key is base64url encoded and begins
+`u`, as defined in [Proof Verification Methods](#proof-verification-methods).
 
 [[def: multihash]]
 
@@ -139,10 +141,13 @@ lasting identifiers -- decades.
 
 [[def: Pre-Rotation, Key Pre-Rotation, Pre-Rotation Key]]
 
-~ A technique for a controller of a cryptographic key to commit to the public
-key it will rotate to next, without exposing that actual public key. It
-protects from an attacker that gains knowledge of the current private key from
-being able to rotate to a new key known only to the attacker.
+~ A technique, known as key pre-rotation, for a controller of a
+cryptographic key to commit to the public key it will rotate to next, without
+exposing that public key. It prevents an attacker that gains knowledge of the
+current private key from rotating to a new key known only to the attacker. In
+`did:vh`, each [[ref: log entry]] commits, in its `nextKeyHashes`
+[[ref: parameter]], to the hashes of the keys that can sign the next entry,
+and each key can sign only one entry.
 
 [[def: Resolver, Resolvers]]
 
@@ -156,8 +161,15 @@ historical [[ref: DIDDoc]].
 ~ An object identifier derived from initial data such that an attacker could
 not create a new object with the same identifier. The input for a `did:vh`
 SCID is the initial [[ref: DID log entry]] with the placeholder `{SCID}`
-wherever the SCID is to be placed. A `did:vh` DID is `did:vh:` followed by its
+wherever the SCID is to be placed and the public keys that sign the entry as
+its `versionId`. A `did:vh` DID is `did:vh:` followed by its
 SCID.
+
+[[def: used key, used keys]]
+
+~ A key that can no longer authorize a [[ref: log entry]]: a key that signed
+a proof of an earlier entry. See [Authorized
+Keys](#authorized-keys).
 
 [[def: Verifiable Credential, Verifiable Credentials]]
 
@@ -205,7 +217,8 @@ verifies it according to this specification, and approves it according to its
 ecosystem governance (whatever that might be). If the verification and
 approval process results are positive, the witness returns to the
 [[ref: DID Controller]] a [[ref: Data Integrity]] proof attesting to that
-positive result. `did:vh` witnesses are identified by [[ref: did:key]] DIDs.
+positive result. `did:vh` witnesses are identified by the hashes of their
+public keys.
 
 [[def: threshold, witness threshold]]
 

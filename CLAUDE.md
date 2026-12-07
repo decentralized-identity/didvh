@@ -155,6 +155,23 @@ the review of `spec/` (November 2026).
   normative rule lives in Update (Rotate) → Applying Peer-to-Peer Updates.
 - No `portable` parameter, no parallel did:web, and no DID URL path handling or
   `#files`/`#whois` services — those are left to the DID Controller and not mentioned.
+- **Required next-key commitment** (November 2026, revised December 2026). No
+  `updateKeys` at all. The keys that sign the first entry are bound into the SCID: the
+  `versionId` input to the SCID hash is the *signing key string* — the multikeys of all
+  first-entry proof keys, sorted by code point, joined with single spaces (the proof is
+  outside the SCID/entry-hash input, so without the binding anyone could re-sign entry 1).
+  The first entry has exactly one proof per bound key, all valid. Log-entry proof
+  `verificationMethod` is `did:key:<mk>#<mk>`. `nextKeyHashes` (name kept from did:webvh;
+  briefly `prerotationHashes`) is required in every entry, never inherited. Each later
+  entry is signed by a key whose hash is in the previous entry's `nextKeyHashes` and that
+  is not a *used key* (a first-entry signing key, or a key that signed an earlier entry) —
+  resolvers keep that set. A hash may repeat across entries (e.g. a committed key not yet used; recovery keys may become a separate concept, so the specs avoid them as examples).
+  `nextKeyHashes: []` stops updates (in did:webvh v1.0 it turned the commitment off).
+  Multiple proofs on later entries are not yet defined. Same as the did:webvh v2.0 draft.
+- **Terminology**: the audience is general developers, not KERI developers. State the
+  mechanism plainly ("commits to the hashes of the keys that can sign the next entry";
+  "a key can sign only one entry"). Use "key pre-rotation" only in its definition, the
+  abstract, the post-quantum security text, and the Next Key Hash section intro.
 - Error names follow did:webvh's camelCase style — still to be aligned with DID
   Resolution's current `INVALID_DID`-style names.
 
@@ -164,9 +181,8 @@ the review of `spec/` (November 2026).
   "Related DID Methods" overview section covering did:scid and did:cel.
 - Explore `src` naming a DID method that stores the log (as did:scid allows), and other
   storage options (DID-Linked Resources, content-addressed storage, registries).
-- Pick up VH Log's planned mandatory key pre-rotation (`updateKeys` removed,
-  `nextKeyHashes` → `prerotationHashes`, `eddsa-jcs-prerotation-2026` cryptosuite) —
-  inline in `spec/`, by reference in `spec-vhlog/`.
+- The `eddsa-jcs-prerotation-2026` cryptosuite (VH Log planned item 2) — not yet in
+  `spec/`; the required next-key commitment via `nextKeyHashes` is.
 - Move material shared with did:webvh (resolution metadata, witness `did:key` rules) into
   VH Log so `spec-vhlog/` references VH Log rather than did:webvh.
 - Review the error names and the `copies`/`warnings` placement in didResolutionMetadata.
@@ -193,6 +209,13 @@ the review of `spec/` (November 2026).
     `logForked` is a DoS not a takeover; register new DIDs with watchers early; recovery
     = new DID), plus the cross-references from Comparing Copies, Log Freshness and Post
     Quantum Attacks, and the "no version can be relied on" wording.
+  - Required next-key commitment as now in `spec/` (see Design Decisions). Matches VH
+    Log's agreed plan in removing `updateKeys` entirely, but differs: the first entry's
+    signing keys are bound into the SCID (VH Log planned them self-asserted, with no
+    change to SCID derivation), the parameter is `nextKeyHashes` (VH Log planned
+    `prerotationHashes`), a key can sign at most one entry (MUST, with used-key
+    tracking), and a hash may repeat across entries. did:webvh's v2.0 draft matches
+    `spec/`.
   - Already ported to VH-Log's working tree (uncommitted): optional retained
     `versionId` (MAY + MUST compare), `retained-version-not-found` warning-only, and the
     Surveillance paragraph.

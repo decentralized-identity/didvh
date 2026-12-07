@@ -22,9 +22,35 @@ specification.
   - Defines the result of processing a log in which an entry fails
     verification, and uses the `featureNotSupported` error for a `method`
     version the [[ref: Resolver]] does not support.
-  - States that no entry can follow one that sets `updateKeys` to `[]`, and
-    that [[ref: pre-rotation]] is active for an entry only if the
-    `nextKeyHashes` in effect before it is non-empty.
+  - Changes key authorization. `updateKeys` is not used. The keys
+    that sign the first entry are instead bound into the [[ref: SCID]]: the
+    `versionId` input to the [[ref: SCID]] is their [[ref: multikeys]],
+    sorted and separated by spaces, and the first entry has one proof from
+    each of them. `nextKeyHashes` is required in every entry: every proof on a later entry
+    is signed by a key whose hash is in the previous entry's
+    `nextKeyHashes`, and a key can sign only one entry. An entry can have
+    more than one proof, each signed by a different key. A hash
+    can be listed in several entries. Setting
+    `nextKeyHashes` to `[]` stops further updates, where in `did:webvh` v1.0
+    [[spec:didwebvh-v1.0]] it turns off the commitment to next keys.
+  - Identifies the key that signed a proof by its [[ref: multikey]]: the
+    `verificationMethod` of log entry proofs and [[ref: witness]] proofs is
+    the signing key's [[ref: multikey]], not a `did:key` DID URL, which
+    repeats the key — a significant cost for large post-quantum keys. Each
+    witness `id` is the hash of the witness's public key, calculated as for
+    `nextKeyHashes`, not a `did:key` DID as in `did:webvh` v1.0
+    [[spec:didwebvh-v1.0]]. See [Proof
+    Verification Methods](#proof-verification-methods) and [The `witness`
+    Parameter](#the-witness-parameter).
+  - Permits the post-quantum `mldsa65-jcs-2024` [[ref: Data Integrity]]
+    cryptosuite [[spec:di-quantum-resistant]], for [[ref: ML-DSA]]-65 keys,
+    alongside `eddsa-jcs-2022` for Ed25519 keys, for both log entry proofs
+    and witness proofs. [[ref: Resolvers]] support both, and a
+    [[ref: DID Controller]] can use either key type, or both. Once an entry
+    has a post-quantum proof, every later entry must have one. See the
+    [parameters](#didvh-did-method-parameters), [Proof Verification
+    Methods](#proof-verification-methods) and [Post Quantum
+    Attacks](#post-quantum-attacks).
   - Returns `ttl` and the `witness` `threshold` as integers in the DID
     Document Metadata, as now permitted by DID Resolution.
   - Makes retaining a `versionId` from an earlier resolution optional for a
