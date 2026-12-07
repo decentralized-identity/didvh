@@ -4,7 +4,7 @@ DID + Verifiable History (`did:vh`) is a [[ref: DID Method]] that gives a
 [[ref: Decentralized Identifier]] (DID) a cryptographically verifiable history
 without tying it to any location. It is
 the location-independent sibling of
-[`did:webvh`](https://identity.foundation/didwebvh/): a `did:vh` DID is simply
+`did:webvh` [[spec:didwebvh]]: a `did:vh` DID is simply
 
 ```text
 did:vh:<SCID>

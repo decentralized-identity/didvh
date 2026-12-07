@@ -26,15 +26,22 @@ specification.
     that sign the first entry are instead bound into the [[ref: SCID]]: the
     `versionId` input to the [[ref: SCID]] is their [[ref: multikeys]],
     sorted and separated by spaces, and the first entry has one proof from
-    each of them. Log entry proofs identify their key with a
-    `did:key:<multikey>#<multikey>` `verificationMethod`.
-    `nextKeyHashes` is required in every entry: every proof on a later entry
+    each of them. `nextKeyHashes` is required in every entry: every proof on a later entry
     is signed by a key whose hash is in the previous entry's
     `nextKeyHashes`, and a key can sign only one entry. An entry can have
     more than one proof, such as for hybrid signatures. A hash
     can be listed in several entries. Setting
     `nextKeyHashes` to `[]` stops further updates, where in `did:webvh` v1.0
-    it turns off the commitment to next keys.
+    [[spec:didwebvh-v1.0]] it turns off the commitment to next keys.
+  - Identifies the key that signed a proof by its [[ref: multikey]]: the
+    `verificationMethod` of log entry proofs and [[ref: witness]] proofs is
+    the signing key's [[ref: multikey]], not a `did:key` DID URL, which
+    repeats the key — a significant cost for large post-quantum keys. Each
+    witness `id` is the hash of the witness's public key, calculated as for
+    `nextKeyHashes`, not a `did:key` DID as in `did:webvh` v1.0
+    [[spec:didwebvh-v1.0]]. See [Proof
+    Verification Methods](#proof-verification-methods) and [The `witness`
+    Parameter](#the-witness-parameter).
   - Returns `ttl` and the `witness` `threshold` as integers in the DID
     Document Metadata, as now permitted by DID Resolution.
   - Makes retaining a `versionId` from an earlier resolution optional for a

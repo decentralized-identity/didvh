@@ -71,16 +71,6 @@ locate and retrieve specific content associated with a DID. Examples include
 configuration files, schemas, credential definitions, logos, images or other
 data linked to the DID.
 
-[[def: did:key]]
-
-~ `did:key` as described in the [W3C CCG
-specification](https://w3c-ccg.github.io/did-key-spec/) is a DID method that
-derives a DID document directly from a single, encoded cryptographic public
-key, requiring no registry, ledger, or network interaction to resolve.
-`did:vh` uses `did:key` DIDs to identify [[ref: witnesses]], where its
-cryptographic self-sufficiency means a witness proof can be verified without
-resolving anything.
-
 [[def: Entry Hash, entryHash, entry hashes]]
 
 ~ A `did:vh` entry hash is a hash generated using a formally defined process
@@ -215,7 +205,8 @@ verifies it according to this specification, and approves it according to its
 ecosystem governance (whatever that might be). If the verification and
 approval process results are positive, the witness returns to the
 [[ref: DID Controller]] a [[ref: Data Integrity]] proof attesting to that
-positive result. `did:vh` witnesses are identified by [[ref: did:key]] DIDs.
+positive result. `did:vh` witnesses are identified by the hashes of their
+public keys.
 
 [[def: threshold, witness threshold]]
 

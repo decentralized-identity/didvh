@@ -1,6 +1,6 @@
 ## Overview
 
-`did:webvh` added a verifiable history to `did:web`: a
+`did:webvh` [[spec:didwebvh]] added a verifiable history to `did:web`: a
 [[ref: self-certifying identifier]] (SCID), a hash-chained log of every version
 of the [[ref: DIDDoc]], signed updates, committed next keys, [[ref: witnesses]] and
 [[ref: watchers]]. It kept the domain name from `did:web` in the DID, so that

@@ -382,9 +382,11 @@ exposure remains:
   that authorize updates. Verification methods in the [[ref: DIDDoc]] are public, so a
   [[ref: DID Controller]] **SHOULD NOT** also use a key that authorizes
   updates as a verification method in the [[ref: DIDDoc]].
-- **Witness keys.** [[ref: Witness]] `did:key` public keys are published and
-  are not committed to in advance, so an attacker able to calculate their private keys
-  could forge witness proofs. Witnesses alone do not allow an attacker to
+- **Witness keys.** The `witness` [[ref: parameter]] lists only the hashes
+  of [[ref: witness]] public keys, but each witness's public key is published
+  with its first witness proof and is reused for its later proofs, so an
+  attacker able to calculate the private key from a published public key
+  could forge that witness's proofs. Witnesses alone do not allow an attacker to
   extend the genuine log, because each entry also has to be signed by an
   authorized key, but they do not stop the alternative branches described
   above.
