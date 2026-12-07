@@ -24,6 +24,42 @@
       "output_path": "./next",
       "spec_refs": [
         {
+          "didwebvh": {
+            "href": "https://identity.foundation/didwebvh/next/",
+            "title": "The did:webvh DID Method (Editors Draft)",
+            "rawDate": "n.d.",
+            "authors": [
+              "Stephen Curran",
+              "John Jordan",
+              "Andrew Whitehead",
+              "Brian Richter",
+              "Michel Sahli",
+              "Martina Kolpondinos",
+              "Dmitri Zagidulin",
+              "Alexander Shenshin"
+            ],
+            "status": "DIF Editors Draft"
+          }
+        },
+        {
+          "didwebvh-v1.0": {
+            "href": "https://identity.foundation/didwebvh/v1.0/",
+            "title": "The did:webvh DID Method v1.0",
+            "rawDate": "2025-05-01",
+            "authors": [
+              "Stephen Curran",
+              "John Jordan",
+              "Andrew Whitehead",
+              "Brian Richter",
+              "Michel Sahli",
+              "Martina Kolpondinos",
+              "Dmitri Zagidulin",
+              "Alexander Shenshin"
+            ],
+            "status": "DIF Specification"
+          }
+        },
+        {
           "multiformats": {
             "href": "https://datatracker.ietf.org/doc/draft-multiformats-multibase/08/",
             "title": "Multiformats",
