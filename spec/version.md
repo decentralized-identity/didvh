@@ -29,7 +29,7 @@ specification.
     each of them. `nextKeyHashes` is required in every entry: every proof on a later entry
     is signed by a key whose hash is in the previous entry's
     `nextKeyHashes`, and a key can sign only one entry. An entry can have
-    more than one proof, such as for hybrid signatures. A hash
+    more than one proof, each signed by a different key. A hash
     can be listed in several entries. Setting
     `nextKeyHashes` to `[]` stops further updates, where in `did:webvh` v1.0
     [[spec:didwebvh-v1.0]] it turns off the commitment to next keys.
@@ -42,6 +42,15 @@ specification.
     [[spec:didwebvh-v1.0]]. See [Proof
     Verification Methods](#proof-verification-methods) and [The `witness`
     Parameter](#the-witness-parameter).
+  - Permits the post-quantum `mldsa65-jcs-2024` [[ref: Data Integrity]]
+    cryptosuite [[spec:di-quantum-resistant]], for [[ref: ML-DSA]]-65 keys,
+    alongside `eddsa-jcs-2022` for Ed25519 keys, for both log entry proofs
+    and witness proofs. [[ref: Resolvers]] support both, and a
+    [[ref: DID Controller]] can use either key type, or both. Once an entry
+    has a post-quantum proof, every later entry must have one. See the
+    [parameters](#didvh-did-method-parameters), [Proof Verification
+    Methods](#proof-verification-methods) and [Post Quantum
+    Attacks](#post-quantum-attacks).
   - Returns `ttl` and the `witness` `threshold` as integers in the DID
     Document Metadata, as now permitted by DID Resolution.
   - Makes retaining a `versionId` from an earlier resolution optional for a

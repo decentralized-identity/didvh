@@ -351,6 +351,9 @@ A sufficiently capable quantum computer is expected to be able to calculate
 the private key of an elliptic curve key pair, such as an Ed25519 key used
 with the `eddsa-jcs-2022` cryptosuite, from its public key. An attacker able
 to do so could use any public key it sees to sign an update to the DID.
+An [[ref: ML-DSA]]-65 key, used with the `mldsa65-jcs-2024` cryptosuite, is
+designed to resist such attacks. The exposure described in this section
+applies to Ed25519 keys.
 
 `did:vh` requires each entry to commit, by hash, to the keys that can sign
 the next entry, and allows each key to sign only one entry. This technique,
@@ -391,12 +394,41 @@ exposure remains:
   authorized key, but they do not stop the alternative branches described
   above.
 
-The defence against an attacker able to calculate private keys is to move to
-a post-quantum cryptosuite, by upgrading the `method` version to one that
-permits it (see [Cryptographic Agility](#cryptographic-agility)), before such
-an attack is possible. For more guidance on mitigating
-post-quantum attacks, implementers are advised to consult the [corresponding
-`did:webvh` Implementation Guide
+The defence against an attacker able to calculate private keys is to stop
+relying on Ed25519 keys before such an attack is possible. `did:vh:1.0`
+permits the post-quantum `mldsa65-jcs-2024` cryptosuite, so no `method`
+upgrade is needed to do so (see [Cryptographic
+Agility](#cryptographic-agility)):
+
+- **Keys that sign entries.** The [[ref: DID Controller]] signs an entry
+  with an ML-DSA-65 key, alone or together with an Ed25519 key, committed in
+  the previous entry's `nextKeyHashes`. From then on, every entry has to
+  have a post-quantum proof (see [Authorized Keys](#authorized-keys)),
+  signed by an ML-DSA-65 key committed in the entry before it, so an
+  attacker able to calculate Ed25519 private keys cannot sign an
+  alternative to any later entry, whether those entries are signed with
+  ML-DSA-65 keys alone or with both key types. Without that rule, an
+  attacker could replace an entry signed with both key types with one
+  signed by its Ed25519 key alone, because the previous entry does not fix how many proofs, or which
+  of the committed keys, an entry has.
+- **Entries that remain exposed.** The entries up to and including the
+  first entry with a post-quantum proof remain exposed to the alternative branches
+  described above, because each reveals the Ed25519 key that signed it. No
+  rule can protect them: an attacker that cannot replace one of them can
+  replace an earlier one instead. The exception is the DID's first entry,
+  which cannot be replaced because its content and signing keys are bound
+  into the [[ref: SCID]]. A DID whose first entry has an ML-DSA-65 proof
+  therefore has no exposed entries, and a [[ref: DID Controller]] creating
+  a DID that is to be protected from such attacks includes one.
+- **Witness keys.** [[ref: Witnesses]] use ML-DSA-65 keys, and the
+  [[ref: DID Controller]] sets a `witness` [[ref: parameter]] that lists the
+  hashes of those keys.
+- **Keys in the DIDDoc.** The [[ref: DID Controller]] uses post-quantum
+  verification methods in the [[ref: DIDDoc]]. Which key types the
+  [[ref: DIDDoc]] can contain is not limited by this specification.
+
+For more guidance on mitigating post-quantum attacks, implementers are
+advised to consult the [corresponding `did:webvh` Implementation Guide
 section](https://didwebvh.info/latest/implementers-guide/prerotation-keys/#post-quantum-attacks),
 which applies equally to `did:vh`.
 

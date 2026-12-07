@@ -98,6 +98,15 @@ that it is suitable for verifiable hashing or signing.
 of JSON with whitespace removed and separated by a newline that is convenient
 for handling streaming JSON data or log files.
 
+[[def: ML-DSA]]
+
+~ The Module-Lattice-Based Digital Signature Algorithm, standardized by NIST
+in [[spec:fips-204]], designed to resist attacks by quantum computers.
+`did:vh` permits ML-DSA-65 keys, used with the `mldsa65-jcs-2024`
+[[ref: Data Integrity]] cryptosuite defined in
+[[spec:di-quantum-resistant]], to sign [[ref: log entries]] and
+[[ref: witness]] proofs.
+
 [[def: multibase]]
 
 ~ A specification for encoding binary data as a string using a prefix that
@@ -106,7 +115,10 @@ indicates the encoding.
 [[def: multikey, multikeys]]
 
 ~ A verification method that encodes key types into a single binary stream
-that is then encoded as a [[ref: multibase]] value.
+that is then encoded as a [[ref: multibase]] value. In `did:vh`, the
+[[ref: multikey]] of an Ed25519 key is [[ref: base58btc]] encoded and begins
+`z6Mk`, and that of an [[ref: ML-DSA]]-65 key is base64url encoded and begins
+`u`, as defined in [Proof Verification Methods](#proof-verification-methods).
 
 [[def: multihash]]
 
