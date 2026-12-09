@@ -57,7 +57,9 @@ The following is a `tl;dr` summary of how `did:vh` works:
        the `did:vh` specification being used, the [[ref: SCID]], the keys
        that sign the first entry, and the hashes of the keys that can sign
        the next entry.
-    4. `state` -- the new version of the [[ref: DIDDoc]].
+    4. `state` -- the new version of the [[ref: DIDDoc]]. It is required in the
+       first entry. A later entry that does not change the [[ref: DIDDoc]] can
+       leave it out, and the currently active [[ref: DIDDoc]] remains in effect.
     5. `proof` -- one or more [[ref: Data Integrity]] proofs across the
        entry, each signed by a key the [[ref: DID Controller]] has
        authorized to sign the entry.

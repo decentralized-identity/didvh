@@ -68,6 +68,9 @@ specification.
     deadline that was missed, including when resolving from an out-of-date copy of
     the log, and [[ref: Resolvers]] **MUST NOT** serve cached results past
     it. See [Heartbeat](#heartbeat).
+  - Makes `state` optional in every [[ref: log entry]] after the first. When
+    `state` is left out, the currently active [[ref: DIDDoc]] remains in effect. See [The DID Log File](#the-did-log-file) and [Read
+    (Resolve)](#read-resolve).
   - Makes the Security and Privacy Considerations sections non-normative,
     moving the transport requirements into [Publishing and Retrieving DID Log
     Resources](#publishing-and-retrieving-did-log-resources), adds a [Forked

@@ -215,7 +215,7 @@ of `extraWatchers` URLs:
   or a log for a different DID. The first is covered under [No Authoritative
   Location](#no-authoritative-location); the second is detected by the
   [[ref: SCID]] check that the [Resolution Algorithm](#resolution-algorithm)
-  applies to every entry.
+  applies to every entry that includes `state`.
 - **Local file and service access.** A local file or loopback reference is
   accepted only by a [[ref: Resolver]] local to its client; a
   [[ref: Resolver]] that accepts requests from other systems never reads local
